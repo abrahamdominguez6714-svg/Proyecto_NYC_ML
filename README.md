@@ -3,10 +3,6 @@
 **Actividad:** ejercicio modular del tema 05 · Introducción a la IA y ML (CUGDL)
 **Integrantes:** Abraham Dominguez Valdez, Angel Said Vazquez Cisneros, Cristopher Altamirano Hernandez y Adrian Carrera Ahumada 
 
-> Convenciones de este archivo: lo marcado como **TODO equipo** es texto que depende de los resultados
-> reales o de decisiones del equipo. Las tablas numéricas salen de `reports/tablas.md`, que genera
-> `train.py` (se copian y pegan; no se teclean a mano).
-
 ---
 
 ## 1. Objetivo, fuente de datos y target
@@ -20,8 +16,9 @@ y que el modelo solo conoce lo que había pasado hasta esa fecha.
 `https://data.cityofnewyork.us/resource/erm2-nwe9.json`.
 
 **Muestra.** Solicitudes creadas entre `DATE_FROM` y `DATE_TO` de `src/config.py`
-(_TODO equipo: copiar aquí el periodo final_) con `unique_key` terminada en 0, lo que da una muestra de ~10 %
-(igual que en clase). _TODO equipo: número de filas tras los filtros, salida de `explore.py`._
+(del 1 al 31 de enero de 2025) con `unique_key` terminada en 0, lo que da una muestra de ~10 %
+(igual que en clase). Se descargaron 34,812 solicitudes y después de los filtros del target quedaron
+**33,908** (97.4 %).
 
 **Target `P_24h`.**
 
@@ -34,7 +31,9 @@ P_24h = 1  si Diff < 24 h      (se cierra rápido)
 Igual que en clase, se descartan las solicitudes cerradas en 150 segundos o menos (cierres automáticos o
 espurios), las que tienen `Diff` negativo y las que no tienen `closed_date`
 (`KEEP_UNCLOSED = False` en `config.py`; con `True` se conservarían como `P_24h = 0`).
-_TODO equipo: cuántas filas se descartan por cada filtro (salida de `explore.py`) y el % de `P_24h = 1`._
+Con estos filtros se descartaron 273 solicitudes sin `closed_date` y 631 cerradas en 150 s o menos (o con
+`Diff` negativo). De las 33,908 que quedan, **19,193 (56.6 %) tienen `P_24h = 1`** y 14,715 (43.4 %) tienen
+`P_24h = 0`. La mediana del tiempo de cierre es de 15.8 horas.
 
 **Variables disponibles al registrar la solicitud.** Solo se usan columnas que existen en el instante de la
 captura: `hour` y `weekday` (derivadas de `created_date`), `complaint_type`, `borough`,
@@ -103,8 +102,18 @@ se ajusta únicamente con las filas de entrenamiento de ese corte.
 
 ### Tabla de cortes
 
-> **TODO equipo:** pegar aquí la sección «Cortes temporales» de `reports/tablas.md`
-> (fechas, número de solicitudes y % de `P_24h = 1` de cada corte, incluida la prueba final).
+Las fechas de `entrena_hasta` y `evalua_hasta` están excluidas. `pct_pos` es el porcentaje de solicitudes con
+`P_24h = 1`.
+
+| corte          | entrena_desde | entrena_hasta | evalua_desde | evalua_hasta | n_entrena | n_evalua | pct_pos_entrena | pct_pos_evalua |
+|:---------------|:--------------|:--------------|:-------------|:-------------|----------:|---------:|----------------:|---------------:|
+| Corte 1        | 2025-01-01    | 2025-01-08    | 2025-01-09   | 2025-01-14   |      8794 |     6386 |            61.9 |           64.3 |
+| Corte 2        | 2025-01-01    | 2025-01-13    | 2025-01-14   | 2025-01-19   |     15201 |     4658 |            61.6 |           53.2 |
+| Corte 3        | 2025-01-01    | 2025-01-18    | 2025-01-19   | 2025-01-24   |     20371 |     5441 |            59.9 |           42.8 |
+| Final (prueba) | 2025-01-01    | 2025-01-24    | 2025-01-25   | 2025-02-01   |     26573 |     6141 |            56.4 |           57.1 |
+
+La verificación anti-fuga pasó en los tres cortes y en la prueba final. Las 1,194 solicitudes del 24 de enero
+caen en el hueco de 24 h antes de la prueba y no se usan ni para entrenar ni para evaluar.
 
 ## 4. Modelos, hiperparámetros y justificación
 
@@ -124,7 +133,7 @@ Todos los modelos son un `Pipeline` (preprocesador + modelo). Además de los mod
 no tiene sentido con una sola columna numérica y sin faltantes), imputación constante `sin_dato` en las
 categóricas, `StandardScaler` en `hour` y `OneHotEncoder(handle_unknown="ignore")`: en el futuro aparecen
 tipos de queja no vistos en el entrenamiento y no debe fallar.
-_TODO equipo: si cambian algo más (por ejemplo, codificar la hora de forma cíclica), explicarlo aquí._
+No hicimos más cambios: la hora se dejó como número escalado y no se codificó de forma cíclica.
 
 ## 5. Métrica principal
 
@@ -240,16 +249,14 @@ una ubicación más detallada. También ayudaría usar más meses de datos.
 
 ## 7. Contribuciones
 
-> **TODO equipo:** cada integrante debe tener al menos una contribución sustantiva (código, diseño de la
-> validación, análisis de resultados o documentación). Número de commits por persona:
-> `git shortlog -sn --all` (o la pestaña _Insights → Contributors_ de GitHub).
+Número de commits de cada integrante según `git shortlog -sn` (o la pestaña _Insights → Contributors_ de GitHub).
 
 | Integrante | Commits | Contribución principal |
 |---|---|---|
-| Abraham | _TODO_ | Configuración, carga de datos y construcción del target `P_24h` (`config.py`, `io.py`, `target.py`); documentación de datos, target y reproducción (secciones 1 y 2) |
-| Adrian | _TODO_ | Diseño de la validación temporal: prueba final, cortes, hueco de 24 h y verificación anti-fuga (`temporal_split.py`); exploración de datos (`explore.py`); sección 3 |
-| Cristo | _TODO_ | Preprocesamiento, modelos, referencias y rejillas de hiperparámetros con su justificación (`preprocessor.py`, `models.py`); generación de las tablas del informe (`report.py`); sección 4 |
-| Angel | _TODO_ | Búsqueda de hiperparámetros por cortes, evaluación final y matriz de confusión (`evaluation.py`), flujo completo del experimento (`train.py`); métrica principal y análisis de resultados (secciones 5 y 6) |
+| Abraham | 3 | Configuración, carga de datos y construcción del target `P_24h` (`config.py`, `io.py`, `target.py`); documentación de datos, target y reproducción (secciones 1 y 2) |
+| Adrian | 3 | Diseño de la validación temporal: prueba final, cortes, hueco de 24 h y verificación anti-fuga (`temporal_split.py`); exploración de datos (`explore.py`); sección 3 |
+| Cristo | 2 | Preprocesamiento, modelos, referencias y rejillas de hiperparámetros con su justificación (`preprocessor.py`, `models.py`); generación de las tablas del informe (`report.py`); sección 4 |
+| Angel | 4 | Búsqueda de hiperparámetros por cortes, evaluación final y matriz de confusión (`evaluation.py`), flujo completo del experimento (`train.py`); métrica principal y análisis de resultados (secciones 5 y 6) |
 
 ## 8. Estructura del repositorio
 
