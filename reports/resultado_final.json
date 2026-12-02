@@ -1,0 +1,43 @@
+{
+  "modelo_elegido": "rf",
+  "mejores_hiperparametros": {
+    "model__max_depth": null,
+    "model__min_samples_leaf": 5
+  },
+  "metrica_principal": "roc_auc",
+  "metrica_principal_media_cortes": 0.9355229398283514,
+  "metricas_prueba": {
+    "accuracy": 0.8607718612603811,
+    "precision": 0.9432008018710324,
+    "recall": 0.8047320410490307,
+    "f1": 0.8684817720350715,
+    "roc_auc": 0.9321126340920715
+  },
+  "matriz_confusion": {
+    "filas_real": [
+      0,
+      1
+    ],
+    "columnas_pred": [
+      0,
+      1
+    ],
+    "valores": [
+      [
+        2463,
+        170
+      ],
+      [
+        685,
+        2823
+      ]
+    ]
+  },
+  "parametros": {
+    "seed": 42,
+    "test_days": 7,
+    "n_splits": 3,
+    "val_days": 5,
+    "gap_hours": 24
+  }
+}
