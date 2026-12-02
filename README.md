@@ -128,44 +128,115 @@ _TODO equipo: si cambian algo más (por ejemplo, codificar la hora de forma cíc
 
 ## 5. Métrica principal
 
-**Métrica principal: ROC AUC promedio entre los tres cortes.** Se fijó **antes** de comparar modelos.
+**Métrica principal: ROC AUC promedio entre los tres cortes.** La elegimos antes de comparar los modelos.
 
-- Mide qué tan bien el modelo **ordena** las solicitudes (rápidas antes que lentas) sin depender de un umbral.
-- Es comparable entre cortes aunque cambie la proporción de cierres rápidos de una ventana a otra
-  (la exactitud y el F1 sí dependen de esa proporción).
-- Se reportan también exactitud, precisión, _recall_ y F1 (umbral 0.5) por corte, porque la matriz de
-  confusión final sí depende de un umbral.
-- El criterio de elección es la **media entre cortes**; a igualdad, menor desviación entre cortes.
+- Mide qué tan bien el modelo **ordena** las solicitudes (las rápidas antes que las lentas) sin depender de un umbral.
+- Se puede comparar entre cortes aunque cambie la proporción de cierres rápidos de una ventana a otra. La exactitud
+  y el F1 sí cambian con esa proporción.
+- También reportamos exactitud, precisión, _recall_ y F1 (umbral 0.5) por corte, porque la matriz de confusión
+  final sí depende de un umbral.
+- Para elegir usamos la **media entre cortes**; si dos modelos empatan, gana el que varía menos entre cortes.
 
-> **TODO equipo:** confirmar con el balance real de `P_24h` (salida de `explore.py`). Si las clases resultaran
-> muy desbalanceadas, discutir si conviene `f1` o promedio de precisión; en ese caso cambiar
-> `PRIMARY_METRIC` en `config.py` **antes** de correr `train.py` y ajustar este texto.
+Revisamos el balance de `P_24h` y las clases no están muy desbalanceadas: entre 43 % y 64 % de solicitudes con
+`P_24h = 1` según el corte (57 % en la prueba final). Por eso dejamos `roc_auc` como métrica principal y no la
+cambiamos a F1.
 
 ## 6. Resultados
 
-> **TODO equipo:** pegar las secciones de `reports/tablas.md` y escribir la interpretación.
+Todas las tablas salen de `reports/tablas.md`, que se genera al correr `train.py`.
 
-1. **Métricas por corte** (tabla «Métrica principal por corte» y «Todas las métricas por corte»).
-2. **Mejor configuración por modelo** (y, si se desea, la tabla completa de configuraciones probadas).
-3. **Resultado final en el bloque de prueba** (modelo elegido frente a las referencias).
-4. **Matriz de confusión** de `reports/matriz_confusion.png` y la explicación de cada error:
-   - _Falso positivo:_ se predijo cierre en < 24 h, pero tardó 24 h o más.
-   - _Falso negativo:_ se predijo cierre lento, pero se resolvió en menos de 24 h.
-   _TODO equipo: decidir cuál de los dos errores es más costoso en este contexto y cuál es el balance
-   precisión/recall deseable, con los números reales._
+### Métrica principal por corte (mejor configuración de cada modelo)
+
+| modelo                             |   Corte 1 |   Corte 2 |   Corte 3 |   media |   desv |
+|:-----------------------------------|----------:|----------:|----------:|--------:|-------:|
+| Referencia: clase mayoritaria      |     0.500 |     0.500 |     0.500 |   0.500 |  0.000 |
+| Referencia: tasa por tipo de queja |     0.958 |     0.931 |     0.907 |   0.932 |  0.021 |
+| Regresión logística                |     0.958 |     0.926 |     0.907 |   0.930 |  0.021 |
+| **Bosque aleatorio (elegido)**     |     0.961 |     0.932 |     0.913 | **0.936** |  0.020 |
+| k vecinos más cercanos             |     0.920 |     0.922 |     0.905 |   0.916 |  0.008 |
+| SVM (kernel RBF)                   |     0.945 |     0.922 |     0.900 |   0.922 |  0.018 |
+
+### Mejor configuración por modelo
+
+| modelo                             | mejor configuración                | segundos de búsqueda |
+|:-----------------------------------|:-----------------------------------|---------------------:|
+| Referencia: clase mayoritaria      | (sin hiperparámetros)              |                  7.8 |
+| Referencia: tasa por tipo de queja | min_count=5                        |                  3.0 |
+| Regresión logística                | C=10.0, class_weight=None          |                  6.1 |
+| Bosque aleatorio                   | max_depth=None, min_samples_leaf=5 |                 43.2 |
+| k vecinos más cercanos             | n_neighbors=51, weights=uniform    |                 20.8 |
+| SVM (kernel RBF)                   | C=0.5                              |                186.9 |
+
+La tabla con las 29 configuraciones probadas está en `reports/tablas.md` y en `reports/configuraciones_probadas.csv`.
+
+### Todas las métricas por corte del modelo elegido (bosque aleatorio)
+
+| corte   | accuracy | precision | recall |    f1 | roc_auc |
+|:--------|---------:|----------:|-------:|------:|--------:|
+| Corte 1 |    0.906 |     0.963 |  0.888 | 0.924 |   0.961 |
+| Corte 2 |    0.859 |     0.940 |  0.785 | 0.856 |   0.932 |
+| Corte 3 |    0.871 |     0.930 |  0.756 | 0.834 |   0.913 |
+
+En los tres cortes el AUC va bajando (0.961, 0.932, 0.913). Esto pasa con todos los modelos, no solo con el bosque.
+Coincide con que el porcentaje de cierres rápidos también cambia mucho entre ventanas (64 %, 53 % y 43 %), así que
+los días que se evalúan en el corte 3 son más difíciles de predecir con lo aprendido antes.
+
+### Resultado final en el bloque de prueba
+
+El bosque aleatorio se reentrenó con todo el bloque de desarrollo (26,573 solicitudes) y se evaluó **una sola vez**
+en la prueba (6,141 solicitudes, del 25 de enero al 1 de febrero de 2025). Las referencias se muestran solo para
+comparar, no participaron en la elección.
+
+| modelo                             | rol        | accuracy | precision | recall |    f1 | roc_auc |
+|:-----------------------------------|:-----------|---------:|----------:|-------:|------:|--------:|
+| Bosque aleatorio                   | ELEGIDO    |    0.861 |     0.943 |  0.805 | 0.868 |   0.932 |
+| Referencia: clase mayoritaria      | referencia |    0.571 |     0.571 |  1.000 | 0.727 |   0.500 |
+| Referencia: tasa por tipo de queja | referencia |    0.860 |     0.926 |  0.820 | 0.870 |   0.934 |
+
+### Matriz de confusión
+
+![Matriz de confusión](reports/matriz_confusion.png)
+
+|                 | Predicho ≥ 24 h (0) | Predicho < 24 h (1) |
+|:----------------|--------------------:|--------------------:|
+| Real ≥ 24 h (0) |                2463 |                 170 |
+| Real < 24 h (1) |                 685 |                2823 |
+
+La clase positiva es que la solicitud **se cierra en menos de 24 h** (`P_24h = 1`).
+
+- **Falsos positivos (170):** el modelo dijo que se cerraba rápido, pero tardó 24 h o más.
+- **Falsos negativos (685):** el modelo dijo que iba a tardar, pero se resolvió en menos de 24 h.
+
+Para nosotros el error más costoso es el **falso positivo**, porque al ciudadano se le estaría diciendo que su
+problema se resuelve rápido y no pasa, y la dependencia pensaría que tiene menos trabajo pendiente del que de verdad
+tiene. El falso negativo es menos grave: solo se sobreestima el tiempo de espera. Por eso nos conviene más una
+**precisión alta** que un recall alto, y el modelo sí va por ahí: precisión de 0.943 contra recall de 0.805.
+Si se quisiera bajar todavía más los falsos positivos se podría subir el umbral de 0.5, aunque eso aumentaría los
+falsos negativos.
 
 ### Conclusión
 
-> **TODO equipo.** Responder: ¿qué modelo se eligió y con qué configuración? ¿Supera claramente a la
-> referencia por tipo de queja? ¿El resultado en la prueba final es consistente con el de los cortes
-> (estabilidad)? ¿Qué variable o información adicional mejoraría la predicción?
+El modelo elegido fue el **bosque aleatorio** con `max_depth=None` y `min_samples_leaf=5`, porque tuvo el AUC
+promedio más alto entre cortes (0.936 ± 0.020). En la prueba final sacó un AUC de 0.932, muy parecido al de los
+cortes, así que el resultado es estable y no parece que se haya sobreajustado a los datos de desarrollo.
+
+Lo que más nos llamó la atención es que **no supera claramente a la referencia por tipo de queja**. En los cortes le
+gana por muy poco (0.936 contra 0.932) y en la prueba final la referencia incluso queda un poco arriba en AUC
+(0.934 contra 0.932). Esto quiere decir que casi todo lo que se puede predecir viene del tipo de queja: cada tipo
+lo atiende una dependencia con su propio proceso, y eso decide en gran parte si se cierra en un día o no. La hora,
+el día de la semana, el borough y el canal aportan muy poco encima de eso.
+
+Para mejorar la predicción creemos que haría falta información que hoy no tenemos al registrar la solicitud, por
+ejemplo la agencia que la atiende, cuántas solicitudes tiene abiertas en ese momento, el texto de la descripción o
+una ubicación más detallada. También ayudaría usar más meses de datos.
 
 ### Limitaciones
 
-- Una muestra de pocas semanas: no captura estacionalidad anual ni cambios de política de las agencias.
-- Se descartan solicitudes sin `closed_date` y cierres de ≤ 150 s, lo que puede sesgar hacia casos que sí se resuelven.
-- Los días festivos del periodo (_p. ej._ Año Nuevo, Día de Martin Luther King Jr.) pueden alterar tiempos de cierre.
+- La muestra es de un solo mes (enero de 2025), así que no captura la estacionalidad del año ni cambios de política de las agencias.
+- Se descartan las solicitudes sin `closed_date` y los cierres de 150 s o menos, lo que puede sesgar hacia casos que sí se resuelven.
+- En el periodo hay días festivos (Año Nuevo y el Día de Martin Luther King Jr.) que pueden cambiar los tiempos de cierre.
 - Las variables disponibles al registrar la solicitud son pocas: no hay texto de la queja ni ubicación detallada.
+- El bosque aleatorio casi empata con una regla simple por tipo de queja, así que en la práctica la regla simple podría ser suficiente y es más fácil de explicar.
 
 ## 7. Contribuciones
 
